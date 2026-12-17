@@ -12,36 +12,6 @@ const KEYS = {
   CURRENCY: 'yatrivora_currency_v1',
 };
 
-const DEFAULT_SEED_USERS: UserAccount[] = [
-  {
-    id: 'usr-default-1',
-    email: 'traveler@yatrivora.com',
-    password: 'yatrivora123',
-    provider: 'email',
-    name: 'Yatrivora Traveler',
-    avatarColor: '#1B6B5F',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'usr-default-2',
-    email: 'aarav.sharma@gmail.com',
-    password: 'yatrivora123',
-    provider: 'google',
-    name: 'Aarav Sharma',
-    avatarColor: '#E05A47',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'usr-default-3',
-    email: 'maya.travels@gmail.com',
-    password: 'yatrivora123',
-    provider: 'google',
-    name: 'Maya Lin',
-    avatarColor: '#1B6B5F',
-    createdAt: '2026-01-01T00:00:00.000Z',
-  },
-];
-
 function safeRead<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -61,19 +31,7 @@ function safeWrite<T>(key: string, value: T): void {
 }
 
 export function getUsers(): UserAccount[] {
-  const existing = safeRead<UserAccount[]>(KEYS.USERS, []);
-  const merged = [...existing];
-  let changed = false;
-  for (const seed of DEFAULT_SEED_USERS) {
-    if (!merged.some((u) => u.email.toLowerCase() === seed.email.toLowerCase())) {
-      merged.push(seed);
-      changed = true;
-    }
-  }
-  if (changed) {
-    safeWrite(KEYS.USERS, merged);
-  }
-  return merged;
+  return safeRead<UserAccount[]>(KEYS.USERS, []);
 }
 
 export function saveUsers(users: UserAccount[]): void {
@@ -129,32 +87,7 @@ export function saveBookings(userId: string, bookings: RoomBooking[]): void {
 }
 
 export function getExpenses(userId: string): TravelExpense[] {
-  const existing = safeRead<TravelExpense[] | null>(`${KEYS.EXPENSES}_${userId}`, null);
-  if (existing !== null) return existing;
-  const starter: TravelExpense[] = [
-    {
-      id: 'exp-seed-1',
-      title: 'Vande Bharat / Express Rail Ticket',
-      mode: 'train',
-      route: 'Home City → Destination Junction',
-      amountINR: 1850,
-      date: new Date().toISOString().slice(0, 10),
-      notes: '3AC / Chair Car pre-booked',
-      tripTag: 'Sample Trip',
-    },
-    {
-      id: 'exp-seed-2',
-      title: 'Airport / Ferry Port Shuttle',
-      mode: 'bus',
-      route: 'Terminal → Old Quarter',
-      amountINR: 420,
-      date: new Date().toISOString().slice(0, 10),
-      notes: 'AC Volvo feeder bus',
-      tripTag: 'Sample Trip',
-    },
-  ];
-  saveExpenses(userId, starter);
-  return starter;
+  return safeRead<TravelExpense[]>(`${KEYS.EXPENSES}_${userId}`, []);
 }
 
 export function saveExpenses(userId: string, expenses: TravelExpense[]): void {

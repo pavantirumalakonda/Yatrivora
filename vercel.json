@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/indian-rail/:path*",
+      "destination": "https://api.api.sh/indian-rail/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

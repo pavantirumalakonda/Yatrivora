@@ -7,34 +7,24 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
-  KeyRound,
   UserPlus,
   LogIn,
-  X,
   Loader2,
 } from 'lucide-react';
 import { UserAccount } from '../types';
-import { getUsers, saveUsers } from '../utils/storage';
 import {
   firebaseEmailLogin,
   firebaseEmailSignup,
   firebaseGoogleLogin,
   firebaseResetPassword,
   formatFirebaseAuthError,
-  isFirebaseConfigured,
 } from '../lib/firebase';
 
 interface AuthPagesProps {
   onAuthSuccess: (user: UserAccount) => void;
-  existingSessionUser?: UserAccount | null;
 }
 
 type AuthView = 'signin' | 'signup' | 'forgot';
-
-const GOOGLE_DEMO_ACCOUNTS = [
-  { name: 'Aarav Sharma', email: 'aarav.sharma@gmail.com', color: '#E05A47' },
-  { name: 'Maya Lin', email: 'maya.travels@gmail.com', color: '#1B6B5F' },
-];
 
 const GoogleIcon = () => (
   <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -57,64 +47,32 @@ const GoogleIcon = () => (
   </svg>
 );
 
-export const AuthPages: React.FC<AuthPagesProps> = ({
-  onAuthSuccess,
-  existingSessionUser,
-}) => {
+export const AuthPages: React.FC<AuthPagesProps> = ({ onAuthSuccess }) => {
   const [view, setView] = useState<AuthView>('signin');
-  const firebaseActive = isFirebaseConfigured();
 
   // Sign In state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
 
-  // Sign Up state (strictly email + password + Continue with Google)
+  // Sign Up state
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [showSignupPass, setShowSignupPass] = useState(false);
 
   // Forgot Password state
   const [resetEmail, setResetEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [resetMessage, setResetMessage] = useState('');
 
-  // Feedback, loading & modals
+  // Feedback & loading
   const [error, setError] = useState('');
-  const [offerQuickRegister, setOfferQuickRegister] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [googleModalOpen, setGoogleModalOpen] = useState(false);
-  const [customGoogleEmail, setCustomGoogleEmail] = useState('');
 
   const clearFeedback = () => {
     setError('');
-    setOfferQuickRegister(false);
     setSuccessMsg('');
     setResetMessage('');
-  };
-
-  const createLocalAccount = (email: string, password: string): UserAccount => {
-    const users = getUsers();
-    const rawName = email.split('@')[0].replace(/[._-]+/g, ' ');
-    const displayName = rawName
-      .split(' ')
-      .filter(Boolean)
-      .map((w) => w[0].toUpperCase() + w.slice(1))
-      .join(' ');
-
-    const newUser: UserAccount = {
-      id: `usr-${Date.now()}`,
-      email,
-      password,
-      provider: 'email',
-      name: displayName || 'Yatrivora Traveler',
-      avatarColor: '#1B6B5F',
-      createdAt: new Date().toISOString(),
-    };
-
-    saveUsers([...users, newUser]);
-    return newUser;
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -126,62 +84,15 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
       return;
     }
 
-    if (firebaseActive) {
-      setIsLoading(true);
-      try {
-        const user = await firebaseEmailLogin(email, loginPassword);
-        onAuthSuccess(user);
-      } catch (err) {
-        setError(formatFirebaseAuthError(err));
-      } finally {
-        setIsLoading(false);
-      }
-      return;
+    setIsLoading(true);
+    try {
+      const user = await firebaseEmailLogin(email, loginPassword);
+      onAuthSuccess(user);
+    } catch (err) {
+      setError(formatFirebaseAuthError(err));
+    } finally {
+      setIsLoading(false);
     }
-
-    // Local mode (with seeded default accounts & instant 1-click registration if new email)
-    const users = getUsers();
-    const found = users.find((u) => u.email.toLowerCase() === email);
-    if (!found) {
-      setError(
-        `No local account found for ${email} yet. Click below to create & log in right away, or connect Firebase.`
-      );
-      setOfferQuickRegister(true);
-      return;
-    }
-    if (found.password && found.password !== loginPassword) {
-      setError('Incorrect password. You can use "Forgot Password?" to reset it.');
-      return;
-    }
-    if (!found.password) {
-      if (loginPassword.length < 6) {
-        setError('Please enter a password of at least 6 characters.');
-        return;
-      }
-      const updated = users.map((u) =>
-        u.email.toLowerCase() === email ? { ...u, password: loginPassword } : u
-      );
-      saveUsers(updated);
-      onAuthSuccess({ ...found, password: loginPassword });
-      return;
-    }
-
-    onAuthSuccess(found);
-  };
-
-  const handleQuickRegisterAndLogin = () => {
-    clearFeedback();
-    const email = loginEmail.trim().toLowerCase();
-    if (!email || !email.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (loginPassword.length < 6) {
-      setError('Password must be at least 6 characters to create an account.');
-      return;
-    }
-    const newUser = createLocalAccount(email, loginPassword);
-    onAuthSuccess(newUser);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -197,78 +108,31 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
       return;
     }
 
-    if (firebaseActive) {
-      setIsLoading(true);
-      try {
-        const user = await firebaseEmailSignup(email, signupPassword);
-        onAuthSuccess(user);
-      } catch (err) {
-        setError(formatFirebaseAuthError(err));
-      } finally {
-        setIsLoading(false);
-      }
-      return;
+    setIsLoading(true);
+    try {
+      const user = await firebaseEmailSignup(email, signupPassword);
+      onAuthSuccess(user);
+    } catch (err) {
+      setError(formatFirebaseAuthError(err));
+    } finally {
+      setIsLoading(false);
     }
-
-    const users = getUsers();
-    const existing = users.find((u) => u.email.toLowerCase() === email);
-    if (existing) {
-      setError('An account with this email already exists. Please sign in.');
-      return;
-    }
-
-    const newUser = createLocalAccount(email, signupPassword);
-    onAuthSuccess(newUser);
   };
 
-  const handleGoogleButtonClick = async () => {
+  const handleGoogleLogin = async () => {
     clearFeedback();
-    if (firebaseActive) {
-      setIsLoading(true);
-      try {
-        const user = await firebaseGoogleLogin();
+    setIsLoading(true);
+    try {
+      const user = await firebaseGoogleLogin();
+      if (user) {
         onAuthSuccess(user);
-      } catch (err) {
-        setError(formatFirebaseAuthError(err));
-      } finally {
-        setIsLoading(false);
       }
-      return;
+    } catch (err) {
+      setError(formatFirebaseAuthError(err));
+      setIsLoading(false);
+    } finally {
+      setIsLoading(false);
     }
-    setGoogleModalOpen(true);
-  };
-
-  const completeLocalGoogleAuth = (
-    emailInput: string,
-    nameInput?: string,
-    colorInput?: string
-  ) => {
-    const email = emailInput.trim().toLowerCase();
-    if (!email || !email.includes('@')) {
-      setError('Please enter a valid Google email.');
-      return;
-    }
-    const users = getUsers();
-    let user = users.find((u) => u.email.toLowerCase() === email);
-    if (!user) {
-      const derivedName =
-        nameInput ||
-        email
-          .split('@')[0]
-          .replace(/[._-]+/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-      user = {
-        id: `usr-g-${Date.now()}`,
-        email,
-        provider: 'google',
-        name: derivedName,
-        avatarColor: colorInput || '#E05A47',
-        createdAt: new Date().toISOString(),
-      };
-      saveUsers([...users, user]);
-    }
-    setGoogleModalOpen(false);
-    onAuthSuccess(user);
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -280,43 +144,17 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
       return;
     }
 
-    if (firebaseActive) {
-      setIsLoading(true);
-      try {
-        await firebaseResetPassword(email);
-        setResetMessage(
-          `Password reset email sent to ${email}. Check your inbox and log in with your new password.`
-        );
-      } catch (err) {
-        setError(formatFirebaseAuthError(err));
-      } finally {
-        setIsLoading(false);
-      }
-      return;
+    setIsLoading(true);
+    try {
+      await firebaseResetPassword(email);
+      setResetMessage(
+        `Password reset email sent to ${email}. Check your inbox and sign in with your new password.`
+      );
+    } catch (err) {
+      setError(formatFirebaseAuthError(err));
+    } finally {
+      setIsLoading(false);
     }
-
-    if (newPassword.length < 6) {
-      setError('Please enter a new password of at least 6 characters.');
-      return;
-    }
-
-    const users = getUsers();
-    const idx = users.findIndex((u) => u.email.toLowerCase() === email);
-    if (idx === -1) {
-      setError('No account matches that email address.');
-      return;
-    }
-
-    const updated = [...users];
-    updated[idx] = { ...updated[idx], password: newPassword };
-    saveUsers(updated);
-    setResetMessage('Password updated! You can now sign in with your new password.');
-    setTimeout(() => {
-      setLoginEmail(email);
-      setLoginPassword('');
-      setView('signin');
-      setSuccessMsg('Password reset successful. Please log in.');
-    }, 1200);
   };
 
   return (
@@ -345,15 +183,15 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
             Every destination, budget & transit fare in one intelligent plan.
           </h2>
           <p className="text-[#FAF8F5]/75 text-sm sm:text-base max-w-md leading-relaxed mb-8">
-            Generate day-by-day itineraries, reserve vetted room shelters for couples, families or solo journeys, and compare Train, Bus, Airways & Ship expenses effortlessly.
+            Generate day-by-day itineraries, explore vetted room shelters for couples, families, friends or solo journeys, and check live Train, Bus, Airways & Ship fares effortlessly.
           </p>
 
           <div className="grid grid-cols-2 gap-3 max-w-md">
             {[
               ['AI Trip Builder', 'Places, food, stays & rentals'],
-              ['Shelter Booking', 'Couples, Family & Solo stays'],
-              ['Fare Checker', 'Train, Bus, Airways & Ships'],
-              ['Cloud Sync', 'Your trips & expenses saved'],
+              ['Shelter Finder', 'Couples, Family, Friends & Solo'],
+              ['Live Fare Checker', 'Train, Bus, Airways & Ships'],
+              ['Cloud Sync', 'Your trips & history saved'],
             ].map(([title, sub]) => (
               <div
                 key={title}
@@ -367,7 +205,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
         </div>
 
         <p className="relative z-10 text-xs text-white/45">
-          Yatrivora Travel Platform · Smart Itineraries & Expense Intelligence
+          Yatrivora Travel Platform · Smart Itineraries & Fare Intelligence
         </p>
       </div>
 
@@ -388,67 +226,9 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                 </p>
               </div>
 
-              {existingSessionUser && (
-                <div className="mb-4 rounded-2xl bg-[#1B6B5F]/8 border border-[#1B6B5F]/25 p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                      style={{ backgroundColor: existingSessionUser.avatarColor }}
-                    >
-                      {existingSessionUser.name[0]?.toUpperCase() || 'Y'}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#0F1E1C] truncate">
-                        Signed in as {existingSessionUser.name}
-                      </p>
-                      <p className="text-[11px] text-[#0F1E1C]/60 truncate">
-                        {existingSessionUser.email}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onAuthSuccess(existingSessionUser)}
-                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#1B6B5F] hover:bg-[#14544A] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    Continue
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {!firebaseActive && (
-                <div className="mb-4 rounded-xl bg-[#FAF8F5] border border-[#0F1E1C]/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                  <div className="text-[11px] text-[#0F1E1C]/75">
-                    <span className="font-semibold text-[#0F1E1C]">Default Login:</span>{' '}
-                    <code className="font-mono-num">traveler@yatrivora.com</code>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearFeedback();
-                      setLoginEmail('traveler@yatrivora.com');
-                      setLoginPassword('yatrivora123');
-                    }}
-                    className="shrink-0 px-2.5 py-1 rounded-lg bg-[#0F1E1C] text-white text-[11px] font-semibold hover:bg-[#19302D] cursor-pointer"
-                  >
-                    Auto-Fill
-                  </button>
-                </div>
-              )}
-
               {error && (
-                <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 space-y-2">
-                  <p>{error}</p>
-                  {offerQuickRegister && (
-                    <button
-                      type="button"
-                      onClick={handleQuickRegisterAndLogin}
-                      className="w-full py-1.5 px-3 rounded-lg bg-[#1B6B5F] hover:bg-[#14544A] text-white font-semibold text-xs transition-colors cursor-pointer"
-                    >
-                      Register & Login as {loginEmail.trim()}
-                    </button>
-                  )}
+                <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700">
+                  {error}
                 </div>
               )}
               {successMsg && (
@@ -538,7 +318,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                 <button
                   type="button"
                   disabled={isLoading}
-                  onClick={handleGoogleButtonClick}
+                  onClick={handleGoogleLogin}
                   className="w-full py-2.5 px-4 rounded-xl border border-[#0F1E1C]/15 bg-white hover:bg-[#FAF8F5] text-[#0F1E1C] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-70"
                 >
                   <GoogleIcon />
@@ -577,7 +357,6 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                 </div>
               )}
 
-              {/* Strictly ONLY email, password, Sign Up submit, and Continue with Google */}
               <form onSubmit={handleSignup} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#0F1E1C]/80 mb-1.5">
@@ -643,7 +422,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
               <button
                 type="button"
                 disabled={isLoading}
-                onClick={handleGoogleButtonClick}
+                onClick={handleGoogleLogin}
                 className="w-full py-2.5 px-4 rounded-xl border border-[#0F1E1C]/15 bg-white hover:bg-[#FAF8F5] text-[#0F1E1C] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-70"
               >
                 <GoogleIcon />
@@ -676,9 +455,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                   Reset Password
                 </h1>
                 <p className="text-sm text-[#0F1E1C]/65 mt-1">
-                  {firebaseActive
-                    ? 'Enter your email and Firebase will send a password reset link.'
-                    : 'Enter your registered email and set a new password.'}
+                  Enter your email and we will send a password reset link to your inbox.
                 </p>
               </div>
 
@@ -712,61 +489,13 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
                   </div>
                 </div>
 
-                {existingSessionUser && (
-                <div className="mb-4 rounded-2xl bg-[#1B6B5F]/8 border border-[#1B6B5F]/25 p-3.5 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                      style={{ backgroundColor: existingSessionUser.avatarColor }}
-                    >
-                      {existingSessionUser.name[0]?.toUpperCase() || 'Y'}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#0F1E1C] truncate">
-                        Signed in as {existingSessionUser.name}
-                      </p>
-                      <p className="text-[11px] text-[#0F1E1C]/60 truncate">
-                        {existingSessionUser.email}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onAuthSuccess(existingSessionUser)}
-                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#1B6B5F] hover:bg-[#14544A] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    Continue
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {!firebaseActive && (
-                  <div>
-                    <label className="block text-xs font-semibold text-[#0F1E1C]/80 mb-1.5">
-                      New Password
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#0F1E1C]/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Minimum 6 characters"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#0F1E1C]/15 bg-[#FAF8F5]/60 text-sm focus:outline-none focus:ring-2 focus:ring-[#E05A47]/40"
-                        required
-                      />
-                    </div>
-                  </div>
-                )}
-
                 <button
                   type="submit"
                   disabled={isLoading}
                   className="w-full py-3 rounded-xl bg-[#E05A47] hover:bg-[#C84331] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-70"
                 >
                   {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  {firebaseActive ? 'Send Reset Email' : 'Update Password'}
+                  Send Reset Email
                 </button>
               </form>
 
@@ -787,74 +516,6 @@ export const AuthPages: React.FC<AuthPagesProps> = ({
           )}
         </div>
       </div>
-
-      {/* Local Google Account Picker Modal (when Firebase keys are not yet connected) */}
-      {googleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-[#0F1E1C]/10">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <GoogleIcon />
-                <h3 className="font-semibold text-base text-[#0F1E1C]">
-                  Choose a Google account
-                </h3>
-              </div>
-              <button
-                onClick={() => setGoogleModalOpen(false)}
-                className="p-1.5 rounded-full hover:bg-[#0F1E1C]/5 text-[#0F1E1C]/60 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-[#0F1E1C]/60 mb-4">
-              Sign in to <strong>Yatrivora</strong> with one click, enter your Gmail address, or connect Firebase for live Google OAuth.
-            </p>
-
-            <div className="space-y-2 mb-4">
-              {GOOGLE_DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  onClick={() => completeLocalGoogleAuth(acc.email, acc.name, acc.color)}
-                  className="w-full flex items-center gap-3 p-3 rounded-2xl border border-[#0F1E1C]/10 hover:border-[#0F1E1C]/25 hover:bg-[#FAF8F5] text-left transition-colors cursor-pointer"
-                >
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-white font-semibold text-sm shrink-0"
-                    style={{ backgroundColor: acc.color }}
-                  >
-                    {acc.name[0]}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#0F1E1C] truncate">{acc.name}</p>
-                    <p className="text-xs text-[#0F1E1C]/60 truncate">{acc.email}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            <div className="border-t border-[#0F1E1C]/10 pt-3">
-              <label className="block text-[11px] font-semibold text-[#0F1E1C]/70 mb-1.5">
-                Or use another Google email
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  value={customGoogleEmail}
-                  onChange={(e) => setCustomGoogleEmail(e.target.value)}
-                  placeholder="name@gmail.com"
-                  className="flex-1 px-3 py-2 rounded-xl border border-[#0F1E1C]/15 text-xs focus:outline-none focus:ring-2 focus:ring-[#4285F4]/40"
-                />
-                <button
-                  type="button"
-                  onClick={() => completeLocalGoogleAuth(customGoogleEmail)}
-                  className="px-3.5 py-2 rounded-xl bg-[#0F1E1C] text-white text-xs font-semibold hover:bg-[#19302D] cursor-pointer"
-                >
-                  Continue
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

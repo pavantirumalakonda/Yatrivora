@@ -22,7 +22,6 @@ import {
   getExpenses,
   getSavedTrips,
   getSearchHistory,
-  getSessionUser,
   saveBookings,
   saveCurrencyPreference,
   saveExpenses,
@@ -31,6 +30,7 @@ import {
   setSessionUser,
 } from './utils/storage';
 import {
+  firebaseCheckGoogleRedirect,
   firebaseLogout,
   initializeFirebaseServices,
   isFirebaseConfigured,
@@ -169,23 +169,25 @@ export function App() {
     }
   }, []);
 
-  // After splash screen -> always redirect to Sign In page.
+  // After splash screen -> redirect to Sign In page (unless user is already authenticated via OAuth redirect).
   const handleSplashComplete = useCallback(() => {
-    const existing = getSessionUser();
-    if (existing) {
-      setCurrentUser(existing);
-      void loadUserWorkspace(existing);
-    }
-    setPhase('auth');
-  }, [loadUserWorkspace]);
+    setPhase((prev) => (prev === 'app' ? 'app' : 'auth'));
+  }, []);
 
-  // Initialize Firebase services & stay synced with Firebase Auth state
+  // Initialize Firebase services, handle Google OAuth redirect return & stay synced with Firebase Auth state
   useEffect(() => {
     initializeFirebaseServices();
-    const existing = getSessionUser();
-    if (existing) {
-      setCurrentUser(existing);
-    }
+
+    void firebaseCheckGoogleRedirect().then((redirectUser) => {
+      if (redirectUser) {
+        setSessionUser(redirectUser);
+        setCurrentUser(redirectUser);
+        setActiveTrip(null);
+        setActiveTab('planner');
+        void loadUserWorkspace(redirectUser);
+        setPhase('app');
+      }
+    });
 
     const unsubscribe = onFirebaseAuthChange((fbAccount) => {
       if (fbAccount) {
@@ -306,10 +308,7 @@ export function App() {
   if (phase === 'auth' || !currentUser) {
     return (
       <Suspense fallback={<SplashScreen onComplete={handleSplashComplete} />}>
-        <AuthPages
-          onAuthSuccess={handleAuthSuccess}
-          existingSessionUser={currentUser}
-        />
+        <AuthPages onAuthSuccess={handleAuthSuccess} />
       </Suspense>
     );
   }

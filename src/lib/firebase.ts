@@ -6,6 +6,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
@@ -44,6 +46,16 @@ export interface FirebaseConfigValues {
   measurementId?: string;
 }
 
+const DEFAULT_FIREBASE_CONFIG: FirebaseConfigValues = {
+  apiKey: 'AIzaSyAhqvZ6WGjZAftuUSmkMI4GD_NoIJf2DBI',
+  authDomain: 'yatrivora-2979d.firebaseapp.com',
+  projectId: 'yatrivora-2979d',
+  storageBucket: 'yatrivora-2979d.firebasestorage.app',
+  messagingSenderId: '617442780337',
+  appId: '1:617442780337:web:b91f92e7731db89389ae90',
+  measurementId: 'G-S95Q4WSLZR',
+};
+
 export function getEnvFirebaseConfig(): FirebaseConfigValues | null {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
   const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim();
@@ -61,7 +73,7 @@ export function getEnvFirebaseConfig(): FirebaseConfigValues | null {
       measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID?.trim() || '',
     };
   }
-  return null;
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 let cachedApp: FirebaseApp | null = null;
@@ -203,8 +215,10 @@ export function formatFirebaseAuthError(err: unknown): string {
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/network-request-failed':
       return 'Network error while reaching Firebase. Check your connection and try again.';
-    case 'auth/unauthorized-domain':
-      return 'Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Add "${host}" to Firebase Console -> Authentication -> Settings -> Authorized domains to enable Google sign-in.`;
+    }
     case 'auth/operation-not-allowed':
       return 'Enable Email/Password & Google providers in Firebase Console -> Authentication -> Sign-in method.';
     case 'auth/requires-recent-login':
@@ -263,30 +277,68 @@ export async function firebaseEmailSignup(
   return account;
 }
 
-export async function firebaseGoogleLogin(): Promise<UserAccount> {
+export async function firebaseGoogleLogin(): Promise<UserAccount | null> {
   const fb = ensureFirebase();
   if (!fb) throw new Error('Firebase is not configured.');
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(fb.auth, provider);
-  const account = mapFirebaseUserToAccount(cred.user, 'google');
   try {
-    await setDoc(
-      doc(fb.db, 'users', cred.user.uid),
-      {
-        email: account.email,
-        name: account.name,
-        provider: 'google',
-        createdAt: account.createdAt,
-        lastLoginAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-  } catch {
-    // Ignore if Firestore not enabled yet
+    const cred = await signInWithPopup(fb.auth, provider);
+    const account = mapFirebaseUserToAccount(cred.user, 'google');
+    try {
+      await setDoc(
+        doc(fb.db, 'users', cred.user.uid),
+        {
+          email: account.email,
+          name: account.name,
+          provider: 'google',
+          createdAt: account.createdAt,
+          lastLoginAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch {
+      // Ignore if Firestore not enabled yet
+    }
+    void trackFirebaseEvent('login', { method: 'google' });
+    return account;
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/popup-blocked') {
+      await signInWithRedirect(fb.auth, provider);
+      return null;
+    }
+    throw err;
   }
-  void trackFirebaseEvent('login', { method: 'google' });
-  return account;
+}
+
+export async function firebaseCheckGoogleRedirect(): Promise<UserAccount | null> {
+  const fb = ensureFirebase();
+  if (!fb) return null;
+  try {
+    const cred = await getRedirectResult(fb.auth);
+    if (!cred?.user) return null;
+    const account = mapFirebaseUserToAccount(cred.user, 'google');
+    try {
+      await setDoc(
+        doc(fb.db, 'users', cred.user.uid),
+        {
+          email: account.email,
+          name: account.name,
+          provider: 'google',
+          createdAt: account.createdAt,
+          lastLoginAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch {
+      // Ignore if Firestore not enabled yet
+    }
+    void trackFirebaseEvent('login', { method: 'google' });
+    return account;
+  } catch {
+    return null;
+  }
 }
 
 export async function firebaseResetPassword(email: string): Promise<void> {
